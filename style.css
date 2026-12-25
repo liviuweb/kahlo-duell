@@ -98,3 +98,12 @@ select,input[type=password],input[type=search]{width:100%;min-height:48px;border
 .hub{position:absolute;left:50%;top:50%;width:31%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:5px solid #fff;background:var(--me);color:#2a0d05;font:800 17px/1 var(--dis);padding:0}
 .hub[disabled]{cursor:default}
 #wres{display:grid;gap:10px;min-height:290px;align-content:start}
+/* Farbe der Kategorie */
+body.tint{background-color:var(--cat);color:var(--ink)}
+.tint .onbg{color:var(--ink)}
+.tint .time{background:rgba(10,54,56,.25)}.tint .time i{background:var(--ink)}.tint .time.low i{background:#a3160a}
+.tint .btn:not(.sec2){background:var(--ink);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+.tint .a{box-shadow:0 3px 0 rgba(10,54,56,.35)}
+.tint .a.pale{opacity:.6}
+.tint .tug{background:var(--deep);color:#fff;border-radius:18px;padding:14px}
+.tint :focus-visible{outline-color:var(--ink)}

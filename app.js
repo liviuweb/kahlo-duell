@@ -8,7 +8,7 @@
   var ROUNDS = 6, PER = 3, SECS = 20, OFFER = 3, WHEEL = 12, STALE = 3 * 864e5, POLL = 45000;
 
   // Zeichen und Farbe je Kategorie
-  var CATS = { geo: ['🌍', '#8fd0e8'], his: ['🏛️', '#e3c79a'], tie: ['🦊', '#ffb38a'], nat: ['🌿', '#a5d99a'], all: ['🪐', '#b9b3f2'], kor: ['🫀', '#ffb0b5'], phy: ['⚗️', '#9fe0d0'], mat: ['🔢', '#ffd97a'], tec: ['⚙️', '#c3cdd4'], com: ['💻', '#9cc4f5'], mus: ['🎵', '#f3abd8'], fil: ['🎬', '#d0c0b2'], ser: ['📺', '#c9e08a'], buc: ['📚', '#edb58d'], kun: ['🎨', '#f7a6a0'], spo: ['🏅', '#ffcf66'], ess: ['🍝', '#ffc09a'], spr: ['💬', '#aee0f0'], myt: ['🐉', '#a8d5b0'], bre: ['🎲', '#f0c3c3'], vid: ['🎮', '#c2b2f0'], deu: ['🥨', '#e8cf8a'], rei: ['🧳', '#f5b7a0'], mob: ['🚗', '#a9c9de'], wir: ['💶', '#b5dcb8'], fes: ['🎉', '#fbb8cf'], ant: ['🏺', '#e8b48f'], mit: ['🏰', '#b9c4d6'], hau: ['🏙️', '#9fd3e6'], mee: ['🌊', '#8ec9f0'], urz: ['🦕', '#b3dc9c'], rel: ['🕊️', '#e6dcf5'], pol: ['🗳️', '#d3d9a0'], phi: ['🧠', '#f5b9c4'], fre: ['📖', '#f2cf9b'], the: ['🎭', '#d9b3ef'], mod: ['👗', '#f7b5dd'], ent: ['🧭', '#a8dcc8'], kue: ['🍜', '#ffc88f'], fus: ['⚽', '#b8e0a8'] };
+  var CATS = { geo: ['🌍', '#fb5c99'], his: ['🏛️', '#afde57'], tie: ['🦊', '#49a2fe'], nat: ['🌿', '#feb4b5'], all: ['🪐', '#37bc40'], kor: ['🫀', '#b6c9fe'], phy: ['⚗️', '#fe683f'], mat: ['🔢', '#3beca8'], tec: ['⚙️', '#9b8bfd'], com: ['💻', '#fdb98d'], mus: ['🎵', '#15b7a1'], fil: ['🎬', '#dabafe'], ser: ['📺', '#d68d0a'], buc: ['📚', '#0be6ec'], kun: ['🎨', '#d96be3'], spo: ['🏅', '#f5c40d'], ess: ['🍝', '#03b1cf'], spr: ['💬', '#feaddf'], myt: ['🐉', '#a8a40f'], bre: ['🎲', '#8bd5ff'], vid: ['🎮', '#ffb2be'], deu: ['🥨', '#62b811'], rei: ['🧳', '#aeccfe'], mob: ['🚗', '#fe655b'], wir: ['💶', '#62ea94'], fes: ['🎉', '#8b91fd'], ant: ['🏺', '#ffb798'], mit: ['🏰', '#09b993'], hau: ['🏙️', '#d0bfff'], mee: ['🌊', '#e28400'], urz: ['🦕', '#1fe8dd'], rel: ['🕊️', '#cc70f2'], pol: ['🗳️', '#ffbe37'], phi: ['🧠', '#00b3c4'], fre: ['📖', '#ffa9f0'], the: ['🎭', '#b59f06'], mod: ['👗', '#77d9ff'], ent: ['🧭', '#f55fad'], kue: ['🍜', '#c3d842'], fus: ['⚽', '#07a7fd'] };
 
   /* ---------- Kleinkram ---------- */
   var $ = function (s, el) { return (el || document).querySelector(s); };
@@ -68,8 +68,8 @@
   var get = function (id) { return all().find(function (m) { return m.id === id; }); };
 
   /* ---------- Regeln ---------- */
-  // Duelle der ersten Fassung (ohne n/per) hatten 5 Runden zu 4 Fragen und Joker, sie laufen so zu Ende
-  var nR = function (d) { return d.n || 5; }, nP = function (d) { return d.per || 4; };
+  // Duelle der ersten Fassung (ohne n/per) haben 5 Runden. Schon gezogene Runden behalten 4 Fragen, neue haben immer 3
+  var nR = function (d) { return d.n || 5; };
   var picker = function (d, r) { return r % 2 ? d.second : d.first; };
   var played = function (rd, pid) { return !!(rd && rd.a[pid]); };
   // Wer ist womit dran? { r: Runde, pick: Kategorie wählen? }
@@ -100,7 +100,7 @@
       if (w) x.duell.rounds.forEach(function (rd) { rd.q.forEach(function (q) { n[q] = (n[q] || 0) + w; }); });
     });
     var ids = S.F.find(function (c) { return c.id === cat; }).q.map(function (q, i) { return q.length > 5 ? '' : cat + '-' + i; }).filter(Boolean);   // 6. Feld = ausgemustert
-    return shuffle(ids, Math.random()).sort(function (a, b) { return (n[a] || 0) - (n[b] || 0); }).slice(0, nP(m.duell));
+    return shuffle(ids, Math.random()).sort(function (a, b) { return (n[a] || 0) - (n[b] || 0); }).slice(0, PER);
   }
   function finish(m) {
     var d = m.duell;
@@ -183,6 +183,10 @@
   function render() {
     var V = { gate: gate, who: who, home: home, neu: neu, duel: duel, pick: pick, ready: ready, q: question, sum: summary, help: help }[S.view];
     V();
+    // Fragen, Kategorie und Rundenergebnis tragen die Farbe der Kategorie
+    var m = get(S.cur), t = m && turnOf(m.duell), rd = t && m.duell.rounds[t.r];
+    var c = S.view === 'q' || S.view === 'sum' ? S.play && S.play.cat : S.view === 'ready' ? rd && rd.cat : null;
+    document.body.classList.toggle('tint', !!c); if (c) document.body.style.setProperty('--cat', CATS[c][1]);
   }
   var set = function (h) { $('#app').innerHTML = h; };
   var top = function (t, back) { return '<header class="top"><button class="ic" data-go="' + (back || 'home') + '" aria-label="Zurück">' + BACK + '</button><h2>' + t + '</h2><span style="width:44px"></span></header>'; };
@@ -243,7 +247,7 @@
     var d = m.duell, f = foe(m), t = turnOf(d), me = t && t.pid === S.me, h = '', fn = esc(pname(f, m)), open = d.st === 'offen';
     for (var r = 0; r < nR(d); r++) {
       var rd = d.rounds[r], c = rd && S.F.find(function (z) { return z.id === rd.cat; });
-      h += '<div class="rd">' + dots(rd, S.me, false, false, nP(d)) + '<div class="ct">' + (c ? '<i>' + CATS[c.id][0] + '</i>' + esc(c.name) : '<span class="mut">Runde ' + (r + 1) + '<br>' + (picker(d, r) === S.me ? 'Du wählst' : fn + ' wählt') + '</span>') + '</div>' + dots(rd, f, open && !played(rd, S.me), true, nP(d)) + '</div>';
+      h += '<div class="rd">' + dots(rd, S.me, false, false, rd ? rd.q.length : PER) + '<div class="ct">' + (c ? '<i>' + CATS[c.id][0] + '</i>' + esc(c.name) : '<span class="mut">Runde ' + (r + 1) + '<br>' + (picker(d, r) === S.me ? 'Du wählst' : fn + ' wählt') + '</span>') + '</div>' + dots(rd, f, open && !played(rd, S.me), true, rd ? rd.q.length : PER) + '</div>';
     }
     var act;
     if (!open) {
