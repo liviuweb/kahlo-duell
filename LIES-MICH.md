@@ -1,0 +1,20 @@
+# Kahlo-Duell
+
+Quizduelle zu zweit für KahloGames: https://liviuweb.github.io/kahlo-duell/
+Ausprobieren ohne KahloGames: https://liviuweb.github.io/kahlo-duell/?demo (alles bleibt auf dem Gerät)
+
+- 5 Runden zu 4 Fragen, abwechselnd gespielt, 20 Sekunden je Frage, 26 Kategorien.
+- Einmal pro Duell: Doppelzug (Runde zählt doppelt) und 50:50.
+- Training gegen den Computer, wird nicht übertragen.
+
+## Speicherung
+Es gibt keinen eigenen Server. Jedes Duell ist eine Partie in der KahloGames-Tabelle (`game: "duell"`). Der Spielstand steht im Feld `duell`
+(`st`: offen/fertig, `rev`: Zugnummer, `rounds`: je Runde `cat`, `q`, `a` = [Antwort, Sekunden] je Spieler, `x2`). Antwort 0 ist richtig, -1 heißt Zeit abgelaufen.
+KahloGames zeigt nur fertige Duelle.
+
+## Fragen ergänzen
+`python3 fragen.py --lesen > fragen.txt`, neue Zeilen unten an die Kategorie anhängen, dann `python3 fragen.py fragen.txt`.
+Keine Zeilen löschen oder umsortieren, laufende Duelle merken sich die Nummer der Frage. `fragen.txt` nicht hochladen, darin stehen die Lösungen.
+
+## Updates
+In `index.html` und `sw.js` das `?v=` hochzählen, in `sw.js` zusätzlich `V`.
