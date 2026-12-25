@@ -1,18 +1,15 @@
-/* Kahlo-Duell: Quizduell-Spiel für KahloGames. Abwechselnd spielen, 6 Runden zu 3 Fragen.
+/* Kahlo-Duell: Quizduell-Spiel für KahloGames. Abwechselnd spielen, 3 oder 6 Runden zu 3 Fragen.
    Duelle liegen als Partien (game: "duell") in der KahloGames-Tabelle (Google Apps Script). */
 (function () {
   'use strict';
   var KG_URL = 'https://script.google.com/macros/s/AKfycbxg-z_7PdvjCCRbXHn2b0T-bmd5GYHCjL2-jr5aM2wy3f5Nri9J7R66hWlfDBR04rICyw/exec';
   var LINK = 'https://liviuweb.github.io/kahlo-duell/';
   var DEMO = /[?&]demo\b/.test(location.search);
-  var ROUNDS = 6, PER = 3, SECS = 20, OFFER = 3, STALE = 3 * 864e5, POLL = 45000;
+  var PER = 3, SECS = 20, OFFER = 3, STALE = 3 * 864e5, POLL = 45000;
 
   // Zeichen und Farbe je Kategorie
   var CATS = { geo: ['🌍', '#fb5c99'], his: ['🏛️', '#afde57'], tie: ['🦊', '#49a2fe'], nat: ['🌿', '#feb4b5'], all: ['🪐', '#37bc40'], kor: ['🫀', '#b6c9fe'], phy: ['⚗️', '#fe683f'], mat: ['🔢', '#3beca8'], tec: ['⚙️', '#9b8bfd'], com: ['💻', '#fdb98d'], mus: ['🎵', '#15b7a1'], fil: ['🎬', '#dabafe'], ser: ['📺', '#d68d0a'], buc: ['📚', '#0be6ec'], kun: ['🎨', '#d96be3'], spo: ['🏅', '#f5c40d'], ess: ['🍝', '#03b1cf'], spr: ['💬', '#feaddf'], myt: ['🐉', '#a8a40f'], bre: ['🎲', '#8bd5ff'], vid: ['🎮', '#ffb2be'], deu: ['🥨', '#62b811'], rei: ['🧳', '#aeccfe'], mob: ['🚗', '#fe655b'], wir: ['💶', '#62ea94'], fes: ['🎉', '#8b91fd'], ant: ['🏺', '#ffb798'], mit: ['🏰', '#09b993'], hau: ['🏙️', '#d0bfff'], mee: ['🌊', '#e28400'], urz: ['🦕', '#1fe8dd'], rel: ['🕊️', '#cc70f2'], pol: ['🗳️', '#ffbe37'], phi: ['🧠', '#00b3c4'], fre: ['📖', '#ffa9f0'], the: ['🎭', '#b59f06'], mod: ['👗', '#77d9ff'], ent: ['🧭', '#f55fad'], kue: ['🍜', '#c3d842'], fus: ['⚽', '#07a7fd'] };
 
-  window.KDFarbe = function (id) { return CATS[id][1]; };
-  // Platzhalter für einen Planeten, welt.js zeichnet ihn dorthin. Ohne 3D erscheint das Zeichen.
-  var spot = function (id, cls) { return '<div class="spot ' + (cls || '') + '" data-p="' + id + '" style="--cat:' + CATS[id][1] + '" aria-hidden="true"><i>' + CATS[id][0] + '</i></div>'; };
 
   /* ---------- Kleinkram ---------- */
   var $ = function (s, el) { return (el || document).querySelector(s); };
@@ -32,10 +29,6 @@
   function ago(ms) { var m = Math.max(0, (Date.now() - ms) / 6e4); return m < 2 ? 'gerade eben' : m < 60 ? 'vor ' + Math.round(m) + ' Min.' : m < 1440 ? 'vor ' + Math.round(m / 60) + ' Std.' : m < 2880 ? 'gestern' : 'vor ' + Math.floor(m / 1440) + ' Tagen'; }
   var toastT;
   function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { e.classList.remove('on'); }, 2600); }
-  var AVC = ['#7fc4b2', '#f3abb0', '#a9c9f0', '#e8cf8a', '#c2b2f0', '#ffb38a', '#a5d99a', '#f0b0dc'];
-  var av = function (id, name, cls, col) { return '<span class="av ' + (cls || '') + '"' + (col === false ? '' : ' style="--c:' + AVC[hash(String(id)) % AVC.length] + '"') + ' aria-hidden="true">' + esc((name || '?').trim().charAt(0).toUpperCase()) + '</span>'; };
-  var BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-
   /* ---------- KahloGames-Tabelle ---------- */
   function demoCall(b) {
     var db = ls.get('db', { players: [{ id: 'p1', name: 'Mira' }, { id: 'p2', name: 'Theo' }, { id: 'p3', name: 'Nuri' }], matches: [] });
@@ -90,7 +83,7 @@
   // see: nur Runden zählen, die diese Person selbst schon gespielt hat
   function pts(d, pid, see) { return d.rounds.reduce(function (s, rd) { return s + (see && !played(rd, see) ? 0 : rPts(rd, pid)); }, 0); }
   var secs = function (d, pid) { return d.rounds.reduce(function (s, rd) { return s + (rd.a[pid] || []).reduce(function (t, x) { return t + x[1]; }, 0); }, 0); };
-  // Drei Planeten zur Wahl, je Duell und Runde fest: neu laden ändert nichts
+  // Drei Kategorien zur Wahl, je Duell und Runde fest: neu laden ändert nichts
   function offer(m, r) {
     var used = m.duell.rounds.map(function (x) { return x.cat; });
     return shuffle(S.F.map(function (c) { return c.id; }).filter(function (c) { return used.indexOf(c) < 0; }), m.id + '/' + r).slice(0, OFFER);
@@ -119,15 +112,16 @@
     m.seconds = Math.round(secs(d, a) + secs(d, b));
     m.tags = d.quit ? ['Aufgegeben'] : [m.totals[a] + ' : ' + m.totals[b]].concat(m.winners.length ? [] : ['Unentschieden']);
   }
-  function create(opp, bot) {
+  function create(opp, bot, n) {
     var now = Date.now(), names = {};
     names[S.me] = pname(S.me); names[opp] = bot ? bot.name : pname(opp);
     return { id: 'kd-' + now.toString(36) + Math.random().toString(36).slice(2, 6), game: 'duell', mode: 'duell', date: today(), created: new Date(now).toISOString(), players: [S.me, opp], names: names, winners: [], totals: {}, tags: ['läuft noch'], source: 'kahlo-duell',
-      duell: { v: 2, n: ROUNDS, per: PER, st: 'offen', rev: 0, first: S.me, second: opp, rounds: [], created: now, last: now, bot: bot || undefined } };
+      duell: { v: 2, n: n === 3 ? 3 : 6, per: PER, st: 'offen', rev: 0, first: S.me, second: opp, rounds: [], created: now, last: now, bot: bot || undefined } };
   }
 
   /* ---------- Speichern und Abgleichen ---------- */
   function commit(m) {
+    if (!m.duell.av) m.duell.av = {}; m.duell.av[S.me] = face(S.me);   // so sehen die anderen meinen Charakter
     m.duell.rev++; m.duell.last = Date.now();
     if (isBot(m)) { ls.set('bot', m); return; }
     var o = outbox(); o[m.id] = m; ls.set('out', o);
@@ -181,142 +175,137 @@
   var myTurn = function (m) { var t = turnOf(m.duell); return !!t && t.pid === S.me; };
   function badge() { var n = mine().filter(myTurn).length; document.title = (n ? '(' + n + ') ' : '') + 'Kahlo-Duell'; if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () {}); }
 
+  /* ---------- Charaktere ---------- */
+  // Eigener Charakter: auf dem Gerät. Andere: aus dem neuesten Duell, das ihren Charakter enthält.
+  function face(pid, m) {
+    if (m && m.duell.bot && pid === 'bot') return BOTS[Math.max(0, BOTS.findIndex(function (b) { return b.name === m.duell.bot.name; }))].av;
+    var own = pid === S.me && ls.get('av.' + pid, null); if (own) return cleanAvatar(own);
+    var best = null; all().forEach(function (x) { if (x.duell.av && x.duell.av[pid] && (!best || x.duell.last > best.duell.last)) best = x; });
+    return best ? cleanAvatar(best.duell.av[pid]) : seedAvatar(hash(String(pid)));
+  }
+  var pic = function (pid, cls, m) { return '<span class="avatar-slot ' + (cls || '') + '">' + renderAvatarSVG(face(pid, m)) + '</span>'; };
+
   /* ---------- Ansichten ---------- */
   function go(v, id) { S.view = v; if (id !== undefined) S.cur = id; render(); window.scrollTo(0, 0); }
-  function render() {
-    var V = { gate: gate, who: who, home: home, neu: neu, duel: duel, pick: pick, ready: ready, q: question, sum: summary, help: help }[S.view];
-    V();
-    var c = (S.view === 'q' || S.view === 'sum') && S.play && S.play.cat; document.body.classList.toggle('tint', !!c); if (c) document.body.style.setProperty('--cat', CATS[c][1]);
-    planets();
-  }
-  var planets = function () { if (window.KDWelt) KDWelt.neu(); };
-  var set = function (h) { $('#app').innerHTML = h; planets(); };
-  var top = function (t, back) { return '<header class="top"><button class="ic" data-go="' + (back || 'home') + '" aria-label="Zurück">' + BACK + '</button><h2>' + t + '</h2><span style="width:44px"></span></header>'; };
+  function render() { ({ gate: gate, who: who, home: home, neu: neu, avatar: editor, duel: duel, pick: pick, q: question, help: help })[S.view](); }
+  var set = function (h) { $('#app').innerHTML = h; };
+  var LOGO = '<header class="scribble-header"><h1 class="logo-badge">Kahlo-Duell</h1><p class="subtitle">1 gegen 1 mit Freunden</p></header>';
+  var top = function (t, back) { return '<div class="top"><button class="icon-btn" data-go="' + (back || 'home') + '" aria-label="Zurück">←</button><h2>' + t + '</h2><span></span></div>'; };
+  var cat = function (id) { return S.F.find(function (z) { return z.id === id; }); };
 
   function gate() {
-    set('<h1 style="margin-top:12vh">Kahlo-Duell</h1><p class="onbg">Quizduelle für die KahloGames-Runde.</p><form class="card sec" id="gf"><label class="f">KahloGames-Passwort<input type="password" id="pw" autocomplete="current-password" required></label><p class="err" id="ge" role="alert">' + esc(S.err) + '</p><button class="btn">Entsperren</button></form>');
+    set(LOGO + '<form class="card" id="gf"><label class="f">KahloGames-Passwort<input type="password" id="pw" autocomplete="current-password" required></label><p class="err" id="ge" role="alert">' + esc(S.err) + '</p><button class="btn marker-green">Entsperren</button></form>');
     $('#gf').onsubmit = function (e) {
       e.preventDefault(); var pw = $('#pw').value, b = $('.btn'); b.disabled = true;
       call('login', { pw: pw }).then(function () { ls.set('pw', pw); S.err = ''; S.view = 'home'; start(); }, function (x) { $('#ge').textContent = x.code === 'net' ? x.message : 'Das Passwort stimmt nicht.'; b.disabled = false; });
     };
   }
   function who() {
-    set('<h1>Wer bist du?</h1><p class="onbg">Dieselben Namen wie in KahloGames. Neue Spieler legst du dort in den Einstellungen an.</p>' + (S.players.length ? '<ul class="list">' + S.players.map(function (p) { return '<li><button class="row" data-me="' + esc(p.id) + '">' + av(p.id, p.name) + '<b>' + esc(p.name) + '</b><span></span></button></li>'; }).join('') + '</ul>' : '<p>' + esc(S.err || 'Lade Spieler …') + '</p>'));
+    set(LOGO + '<section class="card sec"><h2>Wer bist du?</h2>' + (S.players.length ? '<ul class="list">' + S.players.map(function (p) { return '<li><button class="row" data-me="' + esc(p.id) + '">' + pic(p.id) + '<b>' + esc(p.name) + '</b><span></span></button></li>'; }).join('') + '</ul><p class="subtitle">Neue Spieler legst du in den Einstellungen von KahloGames an.</p>' : '<p>' + esc(S.err || 'Lade Spieler …') + '</p>') + '</section>');
   }
   function row(m) {
-    var d = m.duell, f = foe(m), t = turnOf(d), turn = t && t.pid === S.me, a = pts(d, S.me, d.st === 'offen' ? S.me : null), b = pts(d, f, d.st === 'offen' ? S.me : null);
-    var won = m.winners.indexOf(S.me) >= 0;
-    var sub = d.st === 'offen' ? (turn ? (d.rounds.length <= 1 && !played(d.rounds[0], S.me) && d.first !== S.me ? 'fordert dich heraus' : 'Runde ' + (t.r + 1) + ' von ' + nR(d)) : 'ist dran, ' + ago(d.last)) : (d.quit ? (won ? 'hat aufgegeben' : 'Du hast aufgegeben') : won ? 'Gewonnen' : m.winners.length ? 'Verloren' : 'Unentschieden') + ', ' + ago(d.last);
-    return '<li><button class="row ' + (turn ? 'turn' : d.st === 'offen' ? '' : 'dim') + '" data-duel="' + esc(m.id) + '">' + av(f, pname(f, m)) + '<span><b>' + esc(pname(f, m)) + '</b><small>' + sub + '</small></span><span class="sc">' + a + ' : ' + b + '</span></button></li>';
+    var d = m.duell, f = foe(m), t = turnOf(d), open = d.st === 'offen', turn = t && t.pid === S.me, a = pts(d, S.me, open ? S.me : null), b = pts(d, f, open ? S.me : null), won = m.winners.indexOf(S.me) >= 0;
+    var sub = open ? (turn ? (d.rounds.length <= 1 && !played(d.rounds[0], S.me) && d.first !== S.me ? 'fordert dich heraus' : 'Runde ' + (t.r + 1) + ' von ' + nR(d)) : 'ist dran, ' + ago(d.last)) : (d.quit ? (won ? 'hat aufgegeben' : 'Du hast aufgegeben') : won ? 'Gewonnen' : m.winners.length ? 'Verloren' : 'Unentschieden') + ', ' + ago(d.last);
+    return '<li><button class="row ' + (turn ? 'turn' : '') + '" data-duel="' + esc(m.id) + '">' + pic(f, '', m) + '<span><b>' + esc(pname(f, m)) + '</b><small>' + sub + '</small></span><span class="pts">' + a + ' - ' + b + '</span></button></li>';
   }
   function home() {
     if (!S.me) return who();
     var ms = mine(), T = ms.filter(myTurn), W = ms.filter(function (m) { return m.duell.st === 'offen' && !myTurn(m); }), D = ms.filter(function (m) { return m.duell.st !== 'offen'; });
-    var real = D.filter(function (m) { return !isBot(m); }), w = real.filter(function (m) { return m.winners.indexOf(S.me) >= 0; }).length, u = real.filter(function (m) { return !m.winners.length; }).length;
-    var n = waiting();
-    var sec = function (h, l, x) { return l.length ? '<section class="sec"><h2>' + h + ' <small>' + (x || l.length) + '</small></h2><ul class="list">' + l.slice(0, 12).map(row).join('') + '</ul></section>' : ''; };
-    set('<header class="top"><h1>Kahlo-Duell</h1><div><button class="ic" data-go="help" aria-label="Regeln">?</button><button class="ic" data-act="reload" aria-label="Aktualisieren">↻</button></div></header>' +
-      (n || S.err ? '<p class="onbg" role="status">' + (S.err ? esc(S.err) + ' ' : '') + (n ? 'Dein letzter Zug ist gespeichert und wird übertragen.' : '') + '</p>' : '') +
-      spot(S.F[hash(today()) % S.F.length].id, 'hero') + '<button class="btn" data-go="neu">Neues Duell</button>' +
-      sec('Du bist dran', T) + sec('Warten auf andere', W) +
-      (T.length || W.length ? '' : '<p class="card none">Gerade läuft kein Duell. Fordere jemanden heraus oder übe gegen den Computer.</p>') +
-      sec('Beendet', D, real.length ? w + ' gewonnen, ' + u + ' unentschieden, ' + (real.length - w - u) + ' verloren' : 'Training') +
-      '<p class="onbg" style="margin-top:auto">Du spielst als <b>' + esc(pname(S.me)) + '</b>. <button class="btn txt" style="display:inline;width:auto;padding:0;min-height:0" data-act="wer">Wechseln</button></p>');
+    var real = D.filter(function (m) { return !isBot(m); }), w = real.filter(function (m) { return m.winners.indexOf(S.me) >= 0; }).length, u = real.filter(function (m) { return !m.winners.length; }).length, n = waiting();
+    var sec = function (h, l, x) { return l.length ? '<section class="card sec"><h2>' + h + ' <small>' + (x || '') + '</small></h2><ul class="list">' + l.slice(0, 12).map(row).join('') + '</ul></section>' : ''; };
+    set(LOGO + (n || S.err ? '<p class="turn-banner" role="status">' + (S.err ? esc(S.err) + ' ' : '') + (n ? 'Dein letzter Zug ist gespeichert und wird übertragen.' : '') + '</p>' : '') +
+      '<section class="card"><div class="hello">' + pic(S.me) + '<h2>Hallo ' + esc(pname(S.me)) + '!</h2><div class="hello-row"><button class="btn-small marker-blue" data-act="edit">✏️ Charakter</button><button class="btn-small marker-orange" data-act="wer">Spieler wechseln</button></div></div><button class="btn marker-green" data-go="neu">NEUES DUELL</button></section>' +
+      sec('Du bist dran!', T) + sec('Warten auf andere', W) + sec('Beendet', D, real.length ? w + ' gewonnen, ' + u + ' unentschieden, ' + (real.length - w - u) + ' verloren' : 'Training') +
+      '<p class="mid"><button class="link" data-go="help">So geht’s</button> <button class="link" data-act="reload">Aktualisieren</button></p>');
   }
   function neu() {
-    var open = {}; mine().forEach(function (m) { if (m.duell.st === 'offen') open[foe(m)] = 1; });
-    var ps = S.players.filter(function (p) { return p.id !== S.me; });
-    set(top('Neues Duell') + '<button class="btn" data-act="zufall">Zufälliger Gegner</button><section class="sec"><h2>Oder such dir jemanden aus</h2>' + (ps.length > 8 ? '<input type="search" id="find" placeholder="Name suchen" aria-label="Name suchen">' : '') +
-      '<ul class="list" id="pl">' + ps.map(function (p) { return '<li data-n="' + esc(p.name.toLowerCase()) + '"><button class="row" data-opp="' + esc(p.id) + '"' + (open[p.id] ? ' disabled' : '') + '>' + av(p.id, p.name) + '<span><b>' + esc(p.name) + '</b>' + (open[p.id] ? '<small>Ihr habt schon ein Duell offen</small>' : '') + '</span>' + (open[p.id] ? '<span></span>' : '<span class="pill">Fordern</span>') + '</button></li>'; }).join('') + '</ul></section>' +
-      '<section class="sec"><h2>Training</h2><p class="onbg">Gegen den Computer, auch ohne Internet. Zählt nicht für KahloGames.</p><ul class="list">' + BOTS.map(function (b, i) { return '<li><button class="row" data-bot="' + i + '">' + av('b' + i, b.name) + '<span><b>' + b.name + '</b><small>' + b.t + '</small></span><span class="pill">Üben</span></button></li>'; }).join('') + '</ul></section>');
-    var f = $('#find'); if (f) f.oninput = function () { $$('#pl li').forEach(function (l) { l.hidden = l.dataset.n.indexOf(f.value.trim().toLowerCase()) < 0; }); };
+    var open = {}; mine().forEach(function (m) { if (m.duell.st === 'offen' && !isBot(m)) open[foe(m)] = 1; });
+    var ps = S.players.filter(function (p) { return p.id !== S.me; }), o = S.opp;
+    if (o && !o.bot && (open[o.id] || !ps.some(function (p) { return p.id === o.id; }))) o = S.opp = null;
+    var y = window.scrollY, find = ($('#find') || {}).value || '';
+    set('<section class="card">' + top('Neues Duell starten!') + '<div class="players-preview"><div class="player-card-mini">' + pic(S.me) + '<b>' + esc(pname(S.me)) + '</b><button class="btn-small marker-blue" data-act="edit">✏️ Charakter</button></div><div class="vs-scribble">VS</div><div class="player-card-mini">' +
+      (o ? '<span class="avatar-slot">' + renderAvatarSVG(o.bot ? o.bot.av : face(o.id)) + '</span><b>' + esc(o.bot ? o.bot.name : pname(o.id)) + '</b>' : '<span class="avatar-slot leer">?</span><b>Wer spielt mit?</b>') + '<button class="btn-small marker-orange" data-act="zufall">🎲 Zufall</button></div></div>' +
+      '<div class="form-row"><label for="nr">Rundenanzahl</label><select id="nr"><option value="3">3 Runden (schnell)</option><option value="6"' + (ls.get('n', 6) === 3 ? '' : ' selected') + '>6 Runden (klassisch)</option></select></div><button class="btn marker-green" data-act="start">SPIELEN!</button></section>' +
+      '<section class="card sec"><h2>Gegner aussuchen</h2>' + (ps.length > 8 ? '<input type="search" id="find" placeholder="Name suchen" aria-label="Name suchen" style="margin-bottom:10px">' : '') + '<ul class="list" id="pl">' + ps.map(function (p) { return '<li data-n="' + esc(p.name.toLowerCase()) + '"><button class="row ' + (o && o.id === p.id ? 'sel' : '') + '" data-opp="' + esc(p.id) + '"' + (open[p.id] ? ' disabled' : '') + ' aria-pressed="' + !!(o && o.id === p.id) + '">' + pic(p.id) + '<span><b>' + esc(p.name) + '</b>' + (open[p.id] ? '<small>Ihr habt schon ein Duell offen</small>' : '') + '</span><span></span></button></li>'; }).join('') + '</ul></section>' +
+      '<section class="card sec"><h2>Training <small>zählt nicht für KahloGames</small></h2><ul class="list">' + BOTS.map(function (b, i) { return '<li><button class="row ' + (o && o.bot === b ? 'sel' : '') + '" data-bot="' + i + '" aria-pressed="' + !!(o && o.bot === b) + '"><span class="avatar-slot">' + renderAvatarSVG(b.av) + '</span><span><b>' + b.name + '</b><small>' + b.t + '</small></span><span></span></button></li>'; }).join('') + '</ul></section>');
+    $('#nr').onchange = function () { ls.set('n', +this.value); };
+    var f = $('#find'), filter = function () { $$('#pl li').forEach(function (l) { l.hidden = l.dataset.n.indexOf(f.value.trim().toLowerCase()) < 0; }); };
+    if (f) { f.value = find; f.oninput = filter; filter(); }
+    window.scrollTo(0, y);
   }
 
-  // Wettflug: Jeder Punkt bringt die eigene Rakete näher ans Ziel
-  function race(m, see) {
-    var d = m.duell, f = foe(m), a = pts(d, S.me, see), b = pts(d, f, see), max = 0;
-    for (var r = 0; r < nR(d); r++) max += d.rounds[r] ? d.rounds[r].q.length * (d.rounds[r].x2[S.me] || d.rounds[r].x2[f] ? 2 : 1) : PER;
-    var fly = function (p, y, c, dk) { var x = 30 + p / max * 262; return '<path d="M12 ' + y + 'H300" stroke="#fff" stroke-opacity=".22" stroke-width="3" stroke-dasharray="1 10" stroke-linecap="round"/><path d="M12 ' + y + 'H' + (x - 14) + '" stroke="' + c + '" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/><g transform="translate(' + x + ' ' + y + ')"><path d="M-17 0L-26 -5L-23 0L-26 5Z" fill="#ffcf5c"/><path d="M-12 -7L-20 -14L-4 -9ZM-12 7L-20 14L-4 9Z" fill="' + dk + '"/><path d="M-17 -7H0Q14 -6 21 0Q14 6 0 7H-17Z" fill="' + c + '"/><circle cx="3" cy="0" r="3.6" fill="#fff"/></g>'; };
-    return '<div class="race"><div class="nm"><span>' + esc(pname(S.me)) + '<b>' + a + '</b></span><span>' + esc(pname(f, m)) + '<b>' + b + '</b></span></div><svg viewBox="0 0 360 84" role="img" aria-label="Stand ' + a + ' zu ' + b + '"><circle cx="336" cy="42" r="19" fill="#ffcf5c"/><circle cx="330" cy="36" r="5" fill="#f0a93a"/><circle cx="343" cy="49" r="4" fill="#f0a93a"/><path d="M308 53Q336 58 364 31" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>' + fly(a, 20, '#ff7d6e', '#c94436') + fly(b, 64, '#63cfff', '#2b86bd') + '</svg></div>';
+  /* ---------- Charakter-Editor ---------- */
+  var TABS = [['gender', 'Typ'], ['face', 'Gesicht'], ['hair', 'Frisur'], ['beard', 'Bart'], ['glasses', 'Brille'], ['hat', 'Hut'], ['colors', 'Farben']];
+  function editor() {
+    var a = S.edit, C = AVATAR_CONFIG;
+    var pics = function (list, key) { return list.map(function (o) { var x = Object.assign({}, a); x[key] = o.id; return '<button class="opt-btn ' + (a[key] === o.id ? 'selected' : '') + '" data-k="' + key + '" data-v="' + o.id + '" aria-pressed="' + (a[key] === o.id) + '"><span class="mini">' + renderAvatarSVG(x) + '</span><span>' + o.label + '</span></button>'; }).join(''); };
+    var cols = function (h, list, key) { return '<h3>' + h + '</h3>' + list.map(function (c, i) { return '<button class="opt-btn farbe ' + (a[key] === c ? 'selected' : '') + '" data-k="' + key + '" data-v="' + c + '" aria-pressed="' + (a[key] === c) + '" aria-label="' + h + ' ' + (i + 1) + '"><span class="color-swatch" style="background:' + c + '"></span></button>'; }).join(''); };
+    var body = { gender: function () { return pics(C.genders, 'gender'); }, face: function () { return '<h3>Form</h3>' + pics(C.faceShapes, 'faceShape') + '<h3>Ausdruck</h3>' + pics(C.expressions, 'expression'); }, hair: function () { return pics(C.hairs, 'hair'); }, beard: function () { return pics(C.beards, 'beard'); }, glasses: function () { return pics(C.glasses, 'glasses'); }, hat: function () { return pics(C.hats, 'hat'); }, colors: function () { return cols('Haut', C.skins, 'skin') + cols('Haare', C.hairColors, 'hairColor') + cols('Shirt', C.shirtColors, 'shirtColor'); } }[S.tab]();
+    set('<section class="card"><div class="top"><button class="icon-btn" data-act="editBack" aria-label="Zurück ohne Speichern">←</button><h2>Charakter: ' + esc(pname(S.me)) + '</h2><button class="icon-btn" data-act="wuerfeln" aria-label="Zufälliger Charakter">🎲</button></div><div class="editor-stage"><div class="avatar-preview-big">' + renderAvatarSVG(a) + '</div></div><div class="editor-tabs">' + TABS.map(function (t) { return '<button class="tab-btn ' + (S.tab === t[0] ? 'active' : '') + '" data-tab="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div><div class="editor-options">' + body + '</div><button class="btn marker-green" data-act="editSave">Speichern &amp; fertig!</button></section>');
   }
-  function dots(rd, pid, hide, r, per) {
+
+  /* ---------- Spielstand ---------- */
+  function dots(rd, pid, hide, per) {
     var h = '';
-    for (var i = 0; i < per; i++) { var x = rd && rd.a[pid] && rd.a[pid][i]; h += hide && x ? '<i class="q">?</i>' : x ? '<i class="' + (x[0] === 0 ? 'y' : 'n') + '">' + (x[0] === 0 ? '✓' : '×') + '</i>' : '<i></i>'; }
-    var x2 = rd && rd.x2[pid] && !hide ? '<em>×2</em>' : '';
-    return '<div class="dots ' + (r ? 'r' : '') + '">' + (r ? x2 + h : h + x2) + '</div>';
+    for (var i = 0; i < per; i++) { var x = rd && rd.a[pid] && rd.a[pid][i]; h += hide && x ? '<i class="dot zu">?</i>' : x ? '<i class="dot ' + (x[0] === 0 ? 'correct">✓' : 'wrong">×') + '</i>' : '<i class="dot"></i>'; }
+    return '<span class="dots">' + h + (rd && rd.x2[pid] && !hide ? '<em class="x2">×2</em>' : '') + '</span>';
   }
   function duel() {
     var m = get(S.cur); if (!m) return go('home');
-    var d = m.duell, f = foe(m), t = turnOf(d), me = t && t.pid === S.me, h = '', fn = esc(pname(f, m)), open = d.st === 'offen';
+    var d = m.duell, f = foe(m), t = turnOf(d), me = !!t && t.pid === S.me, open = d.st === 'offen', see = open ? S.me : null, fn = esc(pname(f, m)), won = m.winners.indexOf(S.me) >= 0, h = '';
     for (var r = 0; r < nR(d); r++) {
-      var rd = d.rounds[r], c = rd && S.F.find(function (z) { return z.id === rd.cat; });
-      h += '<div class="rd">' + dots(rd, S.me, false, false, rd ? rd.q.length : PER) + '<div class="ct">' + (c ? '<i style="background:' + CATS[c.id][1] + '">' + CATS[c.id][0] + '</i>' + esc(c.name) : '<span class="mut">Runde ' + (r + 1) + '<br>' + (picker(d, r) === S.me ? 'Du wählst' : fn + ' wählt') + '</span>') + '</div>' + dots(rd, f, open && !played(rd, S.me), true, rd ? rd.q.length : PER) + '</div>';
+      var rd = d.rounds[r], per = rd ? rd.q.length : PER, mineDone = played(rd, S.me);
+      var line = dots(rd, S.me, false, per) + '<span class="round-cat">' + (rd ? CATS[rd.cat][0] + ' ' + esc(cat(rd.cat).name) : 'Runde ' + (r + 1)) + '</span>' + dots(rd, f, open && !mineDone, per);
+      h += mineDone ? '<details class="round-row"><summary>' + line + '</summary><ul>' + rd.q.map(function (id, i) { var q = qOf(id), a = rd.a[S.me][i][0]; return '<li>' + esc(q[0]) + '<b>' + esc(q[1]) + '</b>' + (a === 0 ? '' : '<small>' + (a > 0 ? 'Deine Antwort: ' + esc(q[a + 1]) : 'Keine Antwort') + '</small>') + '</li>'; }).join('') + '</ul></details>' : '<div class="round-row ' + (t && t.r === r ? 'jetzt' : '') + '"><div class="round-grid">' + line + '</div></div>';
     }
-    var act;
-    if (!open) {
-      var won = m.winners.indexOf(S.me) >= 0;
-      act = '<p class="big">' + (won ? 'Gewonnen!' : m.winners.length ? fn + ' gewinnt' : 'Unentschieden') + '</p>' + (d.quit ? '<p class="onbg">' + (d.quit === S.me ? 'Du hast' : fn + ' hat') + ' aufgegeben.</p>' : '');
-    } else act = '';
-    var btn = !open ? '<button class="btn" data-act="rematch">Revanche</button>' : me ? '<button class="btn" data-act="play">' + (ls.get('run.' + m.id) ? 'Weiterspielen' : t.pick ? 'Kategorie wählen' : 'Runde ' + (t.r + 1) + ' spielen') + '</button>' :
-      '<p class="card none">' + fn + ' ist dran. Letzter Zug: ' + ago(d.last) + '</p>' + (isBot(m) ? '' : '<button class="btn sec2" data-act="ping">' + fn + ' Bescheid sagen</button>');
-    var stale = open && !me && Date.now() - d.last > STALE, fresh = open && me && d.first !== S.me && !played(d.rounds[0], S.me);
-    set(top('Duell') + act + race(m, open ? S.me : null) + btn + '<section class="card">' + h + '</section>' +
-      (!isBot(m) && !d.rev ? '<button class="btn txt" data-act="del">Duell verwerfen</button>' : fresh ? '<button class="btn txt" data-act="del">Herausforderung ablehnen</button>' : open && me ? '<button class="btn txt" data-act="quit">Aufgeben</button>' : stale ? '<button class="btn txt" data-act="del">Duell ohne Wertung auflösen</button>' : '') +
-      (S.busy ? '<p class="onbg">Gleiche ab …</p>' : ''));
+    var cr = t && d.rounds[t.r], ban = !open ? (m.winners.length ? '🏆 ' + (won ? 'Du gewinnst!' : fn + ' gewinnt!') : '🤝 Unentschieden!') + (d.quit ? ' ' + (d.quit === S.me ? 'Du hast' : fn + ' hat') + ' aufgegeben.' : '') :
+      me ? (ls.get('run.' + m.id) ? 'Deine Runde läuft noch!' : t.pick ? 'Runde ' + (t.r + 1) + ': Du wählst die Kategorie!' : fn + ' hat ' + esc(cat(cr.cat).name) + ' gewählt. Du bist dran!') : fn + ' ist dran. Letzter Zug: ' + ago(d.last);
+    var fresh = me && d.first !== S.me && !played(d.rounds[0], S.me), stale = open && !me && Date.now() - d.last > STALE, side = function (pid) { return '<div class="sb-player ' + (!open && m.winners.indexOf(pid) >= 0 ? 'gewinnt' : '') + '">' + pic(pid, 'small', m) + '<div class="sb-name">' + esc(pname(pid, m)) + '</div></div>'; };
+    var acts = !open ? '<button class="btn marker-green" data-act="rematch">REVANCHE!</button>' : me ? '<button class="btn marker-green" data-act="play">SPIELEN!</button>' + (d.rev || isBot(m) ? (fresh ? '<button class="btn marker-red slim" data-act="del">Ablehnen</button>' : '<button class="btn marker-red slim" data-act="quit">Aufgeben</button>') : '<button class="btn marker-red slim" data-act="del">Verwerfen</button>') : isBot(m) ? '' : '<button class="btn marker-blue" data-act="ping">Bescheid sagen</button>' + (stale ? '<button class="btn marker-red slim" data-act="del">Auflösen</button>' : '');
+    var was = $$('details.round-row').map(function (x) { return x.open; });
+    set('<section class="card">' + top('Duell') + '<div class="sb-header">' + side(S.me) + '<div class="sb-score-box" role="img" aria-label="Stand ' + pts(d, S.me, see) + ' zu ' + pts(d, f, see) + '">' + pts(d, S.me, see) + ' - ' + pts(d, f, see) + '</div>' + side(f) + '</div><div class="rounds-grid">' + h + '</div><div class="turn-banner ' + (open ? '' : 'banner-gross') + '">' + ban + '</div><div class="action-row">' + acts + '</div></section>');
+    $$('details.round-row').forEach(function (x, i) { x.open = !!was[i]; });
   }
 
   /* ---------- Runde spielen ---------- */
   function play() {
     var m = get(S.cur), t = turnOf(m.duell), run = ls.get('run.' + m.id);
     if (!t || t.pid !== S.me) return go('duel');
-    if (run && run.r === t.r) { S.play = run; return go(run.i >= run.q.length ? 'sum' : 'q'); }
-    go(t.pick ? 'pick' : 'ready');
+    if (run && run.r === t.r) { S.play = run; if (run.i >= run.q.length) { submit(); return go('duel'); } return go('q'); }
+    t.pick ? go('pick') : begin();
   }
-  var catName = function (id) { return S.F.find(function (z) { return z.id === id; }).name; };
   function pick() {
     var m = get(S.cur), t = turnOf(m.duell);
-    set(top('Runde ' + (t.r + 1), 'duel') + '<h2 class="mid">Wohin fliegst du?</h2><div class="sky">' + offer(m, t.r).map(function (id) { return '<button class="world" data-cat="' + id + '">' + spot(id) + '<span style="--cat:' + CATS[id][1] + '">' + esc(catName(id)) + '</span></button>'; }).join('') + '</div>');
+    set('<section class="card">' + top('Runde ' + (t.r + 1), 'duel') + '<div class="cat-header">' + pic(S.me, 'small') + '<div><h2>Du wählst!</h2><p class="subtitle" style="margin:0">Such dir 1 von 3 Kategorien aus:</p></div></div><div class="category-list">' + offer(m, t.r).map(function (id) { return '<button class="cat-btn" style="--cat:' + CATS[id][1] + '" data-cat="' + id + '"><i aria-hidden="true">' + CATS[id][0] + '</i>' + esc(cat(id).name) + '</button>'; }).join('') + '</div></section>');
   }
-  function ready() {
-    var m = get(S.cur), t = turnOf(m.duell), rd = m.duell.rounds[t.r], c = S.F.find(function (z) { return z.id === rd.cat; });
-    set(top('Runde ' + (t.r + 1), 'duel') + '<p class="onbg mid">' + esc(pname(foe(m), m)) + ' hat gewählt:</p>' + spot(c.id, 'big') + '<p class="big">' + esc(c.name) + '</p><p class="onbg mid">' + rd.q.length + ' Fragen, je ' + SECS + ' Sekunden.</p>' + '<button class="btn" data-act="go">Los geht’s</button>');
-  }
-  function begin(cat) {
+  function begin(c) {
     var m = get(S.cur), t = turnOf(m.duell), rd = m.duell.rounds[t.r];
-    S.play = { r: t.r, cat: cat || rd.cat, q: cat ? draw(m, cat) : rd.q, a: [], i: 0, t0: Date.now() };
+    S.play = { r: t.r, cat: c || rd.cat, q: c ? draw(m, c) : rd.q, a: [], i: 0, t0: Date.now() };
     keep(); go('q');
   }
   var keep = function () { ls.set('run.' + S.cur, S.play); };
-  var qOf = function (id) { var p = id.split('-'); return S.F.find(function (c) { return c.id === p[0]; }).q[+p[1]] || ['Diese Frage fehlt. Bitte die Seite neu laden.', '–', '–', '–', '–']; };
+  var qOf = function (id) { var p = id.split('-'); return cat(p[0]).q[+p[1]] || ['Diese Frage fehlt. Bitte die Seite neu laden.', '–', '–', '–', '–']; };
   var tick;
   function question() {
-    var m = get(S.cur), R = S.play, id = R.q[R.i], q = qOf(id), d = m.duell, f = foe(m);
-    var order = shuffle([0, 1, 2, 3], m.id + id), done = R.a.length > R.i, c = S.F.find(function (z) { return z.id === R.cat; });
-    var theirs = d.rounds[R.r] && d.rounds[R.r].a[f], th = theirs && theirs[R.i];
-    set('<div class="qh"><span>' + esc(c.name) + '</span><span>' + (R.i + 1) + ' von ' + R.q.length + '</span></div><div class="time"><i></i></div>' + spot(R.cat, 'ask') + '<div class="q">' + esc(q[0]) + '</div><div class="ans">' + order.map(function (k) {
-      var cls = done ? (k === 0 ? 'right' : k === R.a[R.i][0] ? 'wrong' : 'pale') : '';
-      return '<button class="a ' + cls + '" data-a="' + k + '"' + (done ? ' disabled' : '') + '>' + (done && R.a[R.i][0] === k ? av(S.me, pname(S.me), 'w me', false) : '') + esc(q[k + 1]) + (done ? (k === 0 ? '<em>✓</em>' : k === R.a[R.i][0] ? '<em>×</em>' : '') : '') + (done && th && th[0] === k ? av(f, pname(f, m), 'w op', false) : '') + '</button>';
-    }).join('') + '</div><div class="foot">' + (done ? '<button class="btn" data-act="next">' + (R.i + 1 < R.q.length ? 'Nächste Frage' : 'Zur Auswertung') + '</button>' : '') + '</div>' + (done && R.a[R.i][0] === -1 ? '<p class="onbg" role="status">Die Zeit ist abgelaufen.</p>' : ''));
+    var m = get(S.cur), R = S.play, id = R.q[R.i], q = qOf(id), d = m.duell, f = foe(m), done = R.a.length > R.i, mineA = done ? R.a[R.i][0] : null;
+    var theirs = d.rounds[R.r] && d.rounds[R.r].a[f], th = done && theirs && theirs[R.i] ? theirs[R.i][0] : null;
+    set('<section class="card" style="--cat:' + CATS[R.cat][1] + '"><div class="quiz-top"><span class="cat-ribbon">' + CATS[R.cat][0] + ' ' + esc(cat(R.cat).name) + '</span><span class="mini-dots" role="img" aria-label="Frage ' + (R.i + 1) + ' von ' + R.q.length + '">' + R.q.map(function (_, i) { var x = R.a[i]; return '<i class="dot ' + (x ? (x[0] === 0 ? 'correct">✓' : 'wrong">×') : '">') + '</i>'; }).join('') + '</span></div><div class="question-note"><h2>' + esc(q[0]) + '</h2></div><div class="answers-grid">' +
+      shuffle([0, 1, 2, 3], m.id + id).map(function (k) { return '<button class="ans-btn ' + (done ? (k === 0 ? 'correct' : k === mineA ? 'wrong' : 'blass') : '') + '" data-a="' + k + '"' + (done ? ' disabled' : '') + '>' + (done && mineA === k ? pic(S.me, 'ich') : '') + esc(q[k + 1]) + (done && k === 0 ? ' ✓' : done && k === mineA ? ' ×' : '') + (th === k ? pic(f, 'er', m) : '') + '</button>'; }).join('') +
+      '</div><div class="timer-row"><span class="timer-badge" aria-hidden="true">' + SECS + '</span><div class="timer-bar-bg"><div class="timer-bar-fill"></div></div>' + (done ? '<button class="btn-small marker-blue" data-act="next">' + (R.i + 1 < R.q.length ? 'Weiter →' : 'Fertig →') + '</button>' : '') + '</div>' + (mineA === -1 ? '<p class="mid" role="status">Die Zeit ist abgelaufen!</p>' : '') + '</section>');
     clearInterval(tick);
-    if (done) { $('.time i').style.transform = 'scaleX(' + Math.max(0, 1 - R.a[R.i][1] / SECS) + ')'; $('.foot .btn').focus({ preventScroll: true }); return; }
-    var bar = $('.time i'), box = $('.time');
-    var step = function () {
-      var left = SECS - (Date.now() - R.t0) / 1000;
-      if (S.view !== 'q') return clearInterval(tick);
-      if (left <= 0) return answer(-1);
-      bar.style.transform = 'scaleX(' + left / SECS + ')'; box.classList.toggle('low', left < 5);
-    };
+    var bar = $('.timer-bar-fill'), num = $('.timer-badge'), box = $('.timer-row'), show = function (left) { bar.style.transform = 'scaleX(' + Math.max(0, left / SECS) + ')'; num.textContent = Math.max(0, Math.ceil(left)); box.classList.toggle('knapp', left < 5); };
+    if (done) { show(SECS - R.a[R.i][1]); $('[data-act=next]').focus({ preventScroll: true }); return; }
+    var step = function () { if (S.view !== 'q') return clearInterval(tick); var left = SECS - (Date.now() - R.t0) / 1000; if (left <= 0) return answer(-1); show(left); };
     tick = setInterval(step, 100); step();
   }
   function answer(k) {
     var R = S.play; if (R.a.length > R.i) return;
     clearInterval(tick);
     R.a.push([k, Math.min(SECS, Math.round((Date.now() - R.t0) / 100) / 10)]); keep(); render();
-    if (window.KDWelt) KDWelt.jubel(R.cat, k === 0);
   }
   function next() {
     var R = S.play; R.i++; R.t0 = Date.now(); keep();
-    if (R.i >= R.q.length) { submit(); go('sum'); } else render();
+    if (R.i >= R.q.length) { submit(); go('duel'); } else render();
   }
   function submit() {
     var m = JSON.parse(JSON.stringify(get(S.cur))), d = m.duell, R = S.play, t = turnOf(d);
@@ -327,16 +316,13 @@
     commit(m); ls.del('run.' + S.cur);
     if (isBot(m) && d.st !== 'offen') { var h = ls.get('hist', []); d.rounds.forEach(function (x) { h.push(x.q); }); ls.set('hist', h.slice(-100)); }
   }
-  function summary() {
-    var m = get(S.cur), R = S.play; if (!m || !R) return go('home');
-    if (R.i >= R.q.length && ls.get('run.' + m.id)) submit();
-    m = get(S.cur); var t = turnOf(m.duell), rd = m.duell.rounds[R.r], ok = R.a.filter(function (x) { return x[0] === 0; }).length;
-    set(top('Runde ' + (R.r + 1), 'duel') + '<p class="big">' + ok + ' von ' + R.q.length + ' richtig</p>' + spot(R.cat, 'mini') + race(m, S.me) + '<ul class="card sum">' + rd.q.map(function (id, i) { var q = qOf(id), a = R.a[i][0]; return '<li>' + esc(q[0]) + '<br><b class="y">' + esc(q[1]) + '</b>' + (a > 0 ? '<br><span class="mut">Deine Antwort: ' + esc(q[a + 1]) + '</span>' : a < 0 ? '<br><span class="mut">Keine Antwort</span>' : '') + '</li>'; }).join('') + '</ul>' +
-      (t && t.pid === S.me ? '<button class="btn" data-act="play">Weiter mit Runde ' + (t.r + 1) + '</button>' : '<button class="btn" data-go="duel">' + (t ? 'Zum Duell' : 'Zum Ergebnis') + '</button>'));
-  }
 
   /* ---------- Training ---------- */
-  var BOTS = [{ name: 'Lehrling', t: 'liegt oft daneben', p: .42 }, { name: 'Geselle', t: 'weiß einiges', p: .62 }, { name: 'Meisterin', t: 'macht selten Fehler', p: .82 }];
+  var BOTS = [
+    { name: 'Lehrling', t: 'liegt oft daneben', p: .42, av: { gender: 'neutral', faceShape: 'round', expression: 'grin', skin: '#fde6d2', hair: 'spiky', hairColor: '#b45309', beard: 'none', glasses: 'none', hat: 'cap', shirtColor: '#4ade80' } },
+    { name: 'Geselle', t: 'weiß einiges', p: .62, av: { gender: 'masculine', faceShape: 'square', expression: 'wink', skin: '#c68642', hair: 'short', hairColor: '#27272a', beard: 'mustache', glasses: 'round', hat: 'none', shirtColor: '#fb923c' } },
+    { name: 'Meisterin', t: 'macht selten Fehler', p: .82, av: { gender: 'feminine', faceShape: 'oval', expression: 'smile', skin: '#f5cba7', hair: 'long', hairColor: '#dc2626', beard: 'none', glasses: 'none', hat: 'wizard', shirtColor: '#c084fc' } }
+  ];
   function botMoves(m) {
     var d = m.duell, b = d.second, t;
     while ((t = turnOf(d)) && t.pid === b) {
@@ -348,24 +334,28 @@
   }
 
   function help() {
-    set(top('So geht’s') + '<section class="card"><ul class="rules"><li>Ein Duell hat ' + ROUNDS + ' Runden mit je ' + PER + ' Fragen. Beide bekommen dieselben Fragen.</li><li>Ihr spielt abwechselnd und wann ihr wollt. Wer eine Runde eröffnet, wählt einen von ' + OFFER + ' Planeten. Jeder steht für eine Kategorie.</li><li>Pro Frage gibt es ' + SECS + ' Sekunden. Die Uhr läuft weiter, auch wenn du die App schließt.</li><li>Am Ende gewinnt, wer mehr Punkte hat. Der Wettflug zeigt, wer vorn liegt.</li><li>Was der andere geschafft hat, siehst du erst, wenn du die Runde selbst gespielt hast.</li><li>Ist jemand 3 Tage nicht dran gewesen, kannst du das Duell ohne Wertung auflösen.</li><li>Fertige Duelle stehen in KahloGames, Training nicht.</li></ul></section><p class="onbg">' + S.F.length + ' Kategorien, ' + S.F.reduce(function (n, c) { return n + c.q.filter(function (q) { return q.length < 6; }).length; }, 0) + ' Fragen.</p><a class="btn sec2" href="https://liviuweb.github.io/kahlogames/#/g/duell">Statistik in KahloGames</a>');
+    set('<section class="card">' + top('So geht’s') + '<ul class="rules"><li>Ein Duell hat 3 oder 6 Runden mit je ' + PER + ' Fragen. Beide bekommen dieselben Fragen.</li><li>Ihr spielt abwechselnd und wann ihr wollt. Wer eine Runde eröffnet, wählt eine von ' + OFFER + ' Kategorien.</li><li>Pro Frage gibt es ' + SECS + ' Sekunden. Die Uhr läuft weiter, auch wenn du die App schließt.</li><li>Jede richtige Antwort bringt einen Punkt.</li><li>Was der andere geschafft hat, siehst du erst, wenn du die Runde selbst gespielt hast.</li><li>Tippe im Spielstand auf eine gespielte Runde, dann siehst du die Fragen und Lösungen.</li><li>Ist jemand 3 Tage nicht dran gewesen, kannst du das Duell ohne Wertung auflösen.</li><li>Deinen Charakter sehen die anderen, sobald du damit eine Runde gespielt hast.</li><li>Fertige Duelle stehen in KahloGames, Training nicht.</li></ul><p class="subtitle mid">' + S.F.length + ' Kategorien, ' + S.F.reduce(function (n, c) { return n + c.q.filter(function (q) { return q.length < 6; }).length; }, 0) + ' Fragen</p><a class="btn marker-blue" href="https://liviuweb.github.io/kahlogames/#/g/duell">Statistik in KahloGames</a></section>');
   }
 
   /* ---------- Bedienung ---------- */
-  function newDuel(opp, bot) {
+  function newDuel(opp, bot, n) {
     if (bot && ls.get('bot') && ls.get('bot').duell.st === 'offen' && !confirm('Das laufende Training verwerfen?')) return;
-    var m = create(opp, bot); 
+    var m = create(opp, bot && { name: bot.name, p: bot.p }, n);
     if (bot) ls.set('bot', m); else { var o = outbox(); o[m.id] = m; ls.set('out', o); }
-    S.cur = m.id; play();
+    S.opp = null; go('duel', m.id);
   }
   var ACT = {
     reload: function () { sync(); toast('Gleiche ab …'); },
-    wer: function () { S.me = null; who(); },
+    wer: function () { S.me = null; S.opp = null; S.view = 'home'; who(); },
+    edit: function () { S.edit = face(S.me); S.tab = 'gender'; S.back = S.view; go('avatar'); },
+    editBack: function () { go(S.back || 'home'); },
+    editSave: function () { ls.set('av.' + S.me, S.edit); go(S.back || 'home'); toast('Charakter gespeichert!'); },
+    wuerfeln: function () { S.edit = randomAvatar(); render(); },
+    zufall: function () { var b = $$('#pl [data-opp]').filter(function (x) { return !x.disabled && !(S.opp && S.opp.id === x.dataset.opp); }); if (b.length) { S.opp = { id: b[Math.floor(Math.random() * b.length)].dataset.opp }; neu(); } else if (!S.opp) toast('Mit allen läuft schon ein Duell.'); },
+    start: function () { var o = S.opp, n = +$('#nr').value; if (!o) return toast('Such dir erst einen Gegner aus.'); o.bot ? newDuel('bot', o.bot, n) : newDuel(o.id, null, n); },
     play: play,
-    go: function () { begin(); },
     next: next,
-    zufall: function () { var b = $$('#pl [data-opp]').filter(function (x) { return !x.disabled; }); if (b.length) newDuel(b[Math.floor(Math.random() * b.length)].dataset.opp); else toast('Mit allen läuft schon ein Duell.'); },
-    rematch: function () { var m = get(S.cur); if (isBot(m)) return newDuel('bot', m.duell.bot); var o = foe(m), x = mine().find(function (z) { return z.duell.st === 'offen' && foe(z) === o; }); if (x) { toast('Ihr habt schon ein Duell offen.'); return go('duel', x.id); } newDuel(o); },
+    rematch: function () { var m = get(S.cur), n = nR(m.duell); if (isBot(m)) return newDuel('bot', BOTS.find(function (b) { return b.name === m.duell.bot.name; }) || BOTS[1], n); var o = foe(m), x = mine().find(function (z) { return z.duell.st === 'offen' && !isBot(z) && foe(z) === o; }); if (x) { toast('Ihr habt schon ein Duell offen.'); return go('duel', x.id); } newDuel(o, null, n); },
     quit: function () { var m = JSON.parse(JSON.stringify(get(S.cur))); if (!confirm('Wirklich aufgeben? Das zählt als Niederlage.')) return; m.duell.st = 'fertig'; m.duell.quit = S.me; m.date = today(); result(m); ls.del('run.' + m.id); commit(m); render(); },
     del: function () { if (confirm('Das Duell wird gelöscht und nicht gewertet. Weiter?')) remove(get(S.cur)); },
     ping: function () { var txt = 'Du bist dran in unserem Kahlo-Duell! ' + LINK; if (navigator.share) navigator.share({ text: txt }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('Nachricht kopiert.'); }, function () { toast('Kopieren hat nicht geklappt.'); }); }
@@ -374,10 +364,12 @@
     var b = e.target.closest('button'); if (!b || b.disabled) return; var x = b.dataset;
     if (x.go) go(x.go);
     else if (x.act) ACT[x.act]();
-    else if (x.duel) { go('duel', x.duel); }
+    else if (x.duel) go('duel', x.duel);
     else if (x.me) { S.me = x.me; ls.set('me', x.me); go('home'); badge(); }
-    else if (x.opp) newDuel(x.opp);
-    else if (x.bot) newDuel('bot', BOTS[+x.bot]);
+    else if (x.opp) { S.opp = { id: x.opp }; neu(); window.scrollTo(0, 0); }
+    else if (x.bot) { S.opp = { bot: BOTS[+x.bot] }; neu(); window.scrollTo(0, 0); }
+    else if (x.tab) { S.tab = x.tab; render(); $('[data-tab=' + x.tab + ']').focus({ preventScroll: true }); }
+    else if (x.k) { S.edit[x.k] = x.v; render(); var s = $$('[data-k=' + x.k + ']').find(function (z) { return z.dataset.v === x.v; }); if (s) s.focus({ preventScroll: true }); }
     else if (x.cat) begin(x.cat);
     else if (x.a !== undefined) answer(+x.a);
   });
@@ -391,6 +383,6 @@
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) ^ k[i % k.length];
     S.F = JSON.parse(new TextDecoder().decode(out)).filter(function (c) { return CATS[c.id]; });
     if (!pwOf()) { S.view = 'gate'; render(); } else start();
-  }).catch(function (e) { console.error(e); set('<p class="load">Die Fragen konnten nicht geladen werden. Bitte prüfe dein Internet und lade die Seite neu.</p>'); });
+  }).catch(function (e) { console.error(e); set('<p class="card">Die Fragen konnten nicht geladen werden. Bitte prüfe dein Internet und lade die Seite neu.</p>'); });
   if ('serviceWorker' in navigator && !DEMO && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 })();

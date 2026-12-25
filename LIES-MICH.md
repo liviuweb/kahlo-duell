@@ -3,8 +3,8 @@
 Quizduelle zu zweit für KahloGames: https://liviuweb.github.io/kahlo-duell/
 Ausprobieren ohne KahloGames: https://liviuweb.github.io/kahlo-duell/?demo (alles bleibt auf dem Gerät)
 
-- 6 Runden zu 3 Fragen, abwechselnd gespielt, 20 Sekunden je Frage, 40 Kategorien.
-- Wer eine Runde eröffnet, wählt einen von 3 Planeten. Keine Joker.
+- 3 oder 6 Runden zu 3 Fragen, abwechselnd gespielt, 20 Sekunden je Frage, 40 Kategorien.
+- Wer eine Runde eröffnet, wählt eine von 3 Kategorien. Keine Joker.
 - Training gegen den Computer, wird nicht übertragen.
 
 ## Speicherung
@@ -19,5 +19,6 @@ Zu leichte Fragen mit einem Minus am Zeilenanfang ausmustern. Keine Zeilen lösc
 ## Updates
 In `index.html` und `sw.js` das `?v=` hochzählen, in `sw.js` zusätzlich `V`.
 
-## Planeten
-`welt.js` zeichnet die 3D-Planeten (three.js r128, liegt als `three.min.js` dabei). Jede Kategorie hat dort in `F` eine eigene Figur. Neue Kategorie: Figur in `F` und Farbe in `CATS` (app.js) ergänzen. Ohne WebGL zeigt die App farbige Kreise mit Zeichen.
+## Look und Charaktere
+Handgezeichneter Edding-Stil. `avatar.js` zeichnet die Charaktere als SVG und enthält alle Auswahlmöglichkeiten. Der eigene Charakter liegt auf dem Gerät und wird mit jedem Zug im Duell mitgeschickt (`duell.av`), so sehen ihn die anderen.
+Neue Kategorie: Fragen in fragen.json, Zeichen und Farbe in `CATS` (app.js).
