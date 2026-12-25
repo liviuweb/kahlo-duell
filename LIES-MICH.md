@@ -3,8 +3,8 @@
 Quizduelle zu zweit für KahloGames: https://liviuweb.github.io/kahlo-duell/
 Ausprobieren ohne KahloGames: https://liviuweb.github.io/kahlo-duell/?demo (alles bleibt auf dem Gerät)
 
-- 6 Runden zu 3 Fragen, abwechselnd gespielt, 20 Sekunden je Frage, 26 Kategorien.
-- Wer eine Runde eröffnet, wählt aus 3 Kategorien. Keine Joker.
+- 6 Runden zu 3 Fragen, abwechselnd gespielt, 20 Sekunden je Frage, 40 Kategorien.
+- Wer eine Runde eröffnet, dreht das Rad und wählt eine von 3 Kategorien. Keine Joker.
 - Training gegen den Computer, wird nicht übertragen.
 
 ## Speicherung
@@ -14,7 +14,7 @@ KahloGames zeigt nur fertige Duelle.
 
 ## Fragen ergänzen
 `python3 fragen.py --lesen > fragen.txt`, neue Zeilen unten an die Kategorie anhängen, dann `python3 fragen.py fragen.txt`.
-Keine Zeilen löschen oder umsortieren, laufende Duelle merken sich die Nummer der Frage. `fragen.txt` nicht hochladen, darin stehen die Lösungen.
+Zu leichte Fragen mit einem Minus am Zeilenanfang ausmustern. Keine Zeilen löschen oder umsortieren, laufende Duelle merken sich die Nummer der Frage. `fragen.txt` nicht hochladen, darin stehen die Lösungen.
 
 ## Updates
 In `index.html` und `sw.js` das `?v=` hochzählen, in `sw.js` zusätzlich `V`.
