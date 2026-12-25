@@ -5,10 +5,14 @@
   var KG_URL = 'https://script.google.com/macros/s/AKfycbxg-z_7PdvjCCRbXHn2b0T-bmd5GYHCjL2-jr5aM2wy3f5Nri9J7R66hWlfDBR04rICyw/exec';
   var LINK = 'https://liviuweb.github.io/kahlo-duell/';
   var DEMO = /[?&]demo\b/.test(location.search);
-  var ROUNDS = 6, PER = 3, SECS = 20, OFFER = 3, WHEEL = 12, STALE = 3 * 864e5, POLL = 45000;
+  var ROUNDS = 6, PER = 3, SECS = 20, OFFER = 3, STALE = 3 * 864e5, POLL = 45000;
 
   // Zeichen und Farbe je Kategorie
   var CATS = { geo: ['🌍', '#fb5c99'], his: ['🏛️', '#afde57'], tie: ['🦊', '#49a2fe'], nat: ['🌿', '#feb4b5'], all: ['🪐', '#37bc40'], kor: ['🫀', '#b6c9fe'], phy: ['⚗️', '#fe683f'], mat: ['🔢', '#3beca8'], tec: ['⚙️', '#9b8bfd'], com: ['💻', '#fdb98d'], mus: ['🎵', '#15b7a1'], fil: ['🎬', '#dabafe'], ser: ['📺', '#d68d0a'], buc: ['📚', '#0be6ec'], kun: ['🎨', '#d96be3'], spo: ['🏅', '#f5c40d'], ess: ['🍝', '#03b1cf'], spr: ['💬', '#feaddf'], myt: ['🐉', '#a8a40f'], bre: ['🎲', '#8bd5ff'], vid: ['🎮', '#ffb2be'], deu: ['🥨', '#62b811'], rei: ['🧳', '#aeccfe'], mob: ['🚗', '#fe655b'], wir: ['💶', '#62ea94'], fes: ['🎉', '#8b91fd'], ant: ['🏺', '#ffb798'], mit: ['🏰', '#09b993'], hau: ['🏙️', '#d0bfff'], mee: ['🌊', '#e28400'], urz: ['🦕', '#1fe8dd'], rel: ['🕊️', '#cc70f2'], pol: ['🗳️', '#ffbe37'], phi: ['🧠', '#00b3c4'], fre: ['📖', '#ffa9f0'], the: ['🎭', '#b59f06'], mod: ['👗', '#77d9ff'], ent: ['🧭', '#f55fad'], kue: ['🍜', '#c3d842'], fus: ['⚽', '#07a7fd'] };
+
+  window.KDFarbe = function (id) { return CATS[id][1]; };
+  // Platzhalter für einen Planeten, welt.js zeichnet ihn dorthin. Ohne 3D erscheint das Zeichen.
+  var spot = function (id, cls) { return '<div class="spot ' + (cls || '') + '" data-p="' + id + '" style="--cat:' + CATS[id][1] + '" aria-hidden="true"><i>' + CATS[id][0] + '</i></div>'; };
 
   /* ---------- Kleinkram ---------- */
   var $ = function (s, el) { return (el || document).querySelector(s); };
@@ -86,12 +90,11 @@
   // see: nur Runden zählen, die diese Person selbst schon gespielt hat
   function pts(d, pid, see) { return d.rounds.reduce(function (s, rd) { return s + (see && !played(rd, see) ? 0 : rPts(rd, pid)); }, 0); }
   var secs = function (d, pid) { return d.rounds.reduce(function (s, rd) { return s + (rd.a[pid] || []).reduce(function (t, x) { return t + x[1]; }, 0); }, 0); };
-  // Rad: 12 Kategorien, die ersten 3 landen in der Klammer. Je Duell und Runde fest, neu laden ändert nichts.
-  function wheelCats(m, r) {
+  // Drei Planeten zur Wahl, je Duell und Runde fest: neu laden ändert nichts
+  function offer(m, r) {
     var used = m.duell.rounds.map(function (x) { return x.cat; });
-    return shuffle(S.F.map(function (c) { return c.id; }).filter(function (c) { return used.indexOf(c) < 0; }), m.id + '/' + r).slice(0, WHEEL);
+    return shuffle(S.F.map(function (c) { return c.id; }).filter(function (c) { return used.indexOf(c) < 0; }), m.id + '/' + r).slice(0, OFFER);
   }
-  var offer = function (m, r) { return wheelCats(m, r).slice(0, OFFER); };
   // Fragen, die beide am seltensten hatten
   function draw(m, cat) {
     var n = {};
@@ -183,12 +186,11 @@
   function render() {
     var V = { gate: gate, who: who, home: home, neu: neu, duel: duel, pick: pick, ready: ready, q: question, sum: summary, help: help }[S.view];
     V();
-    // Fragen, Kategorie und Rundenergebnis tragen die Farbe der Kategorie
-    var m = get(S.cur), t = m && turnOf(m.duell), rd = t && m.duell.rounds[t.r];
-    var c = S.view === 'q' || S.view === 'sum' ? S.play && S.play.cat : S.view === 'ready' ? rd && rd.cat : null;
-    document.body.classList.toggle('tint', !!c); if (c) document.body.style.setProperty('--cat', CATS[c][1]);
+    var c = (S.view === 'q' || S.view === 'sum') && S.play && S.play.cat; document.body.classList.toggle('tint', !!c); if (c) document.body.style.setProperty('--cat', CATS[c][1]);
+    planets();
   }
-  var set = function (h) { $('#app').innerHTML = h; };
+  var planets = function () { if (window.KDWelt) KDWelt.neu(); };
+  var set = function (h) { $('#app').innerHTML = h; planets(); };
   var top = function (t, back) { return '<header class="top"><button class="ic" data-go="' + (back || 'home') + '" aria-label="Zurück">' + BACK + '</button><h2>' + t + '</h2><span style="width:44px"></span></header>'; };
 
   function gate() {
@@ -215,7 +217,7 @@
     var sec = function (h, l, x) { return l.length ? '<section class="sec"><h2>' + h + ' <small>' + (x || l.length) + '</small></h2><ul class="list">' + l.slice(0, 12).map(row).join('') + '</ul></section>' : ''; };
     set('<header class="top"><h1>Kahlo-Duell</h1><div><button class="ic" data-go="help" aria-label="Regeln">?</button><button class="ic" data-act="reload" aria-label="Aktualisieren">↻</button></div></header>' +
       (n || S.err ? '<p class="onbg" role="status">' + (S.err ? esc(S.err) + ' ' : '') + (n ? 'Dein letzter Zug ist gespeichert und wird übertragen.' : '') + '</p>' : '') +
-      '<button class="btn" data-go="neu">Neues Duell</button>' +
+      spot(S.F[hash(today()) % S.F.length].id, 'hero') + '<button class="btn" data-go="neu">Neues Duell</button>' +
       sec('Du bist dran', T) + sec('Warten auf andere', W) +
       (T.length || W.length ? '' : '<p class="card none">Gerade läuft kein Duell. Fordere jemanden heraus oder übe gegen den Computer.</p>') +
       sec('Beendet', D, real.length ? w + ' gewonnen, ' + u + ' unentschieden, ' + (real.length - w - u) + ' verloren' : 'Training') +
@@ -230,15 +232,16 @@
     var f = $('#find'); if (f) f.oninput = function () { $$('#pl li').forEach(function (l) { l.hidden = l.dataset.n.indexOf(f.value.trim().toLowerCase()) < 0; }); };
   }
 
-  // Tauziehen: Der Knoten wandert zu dem, der führt
-  function tug(m, see) {
-    var d = m.duell, f = foe(m), a = pts(d, S.me, see), b = pts(d, f, see), x = Math.max(-108, Math.min(108, (b - a) * 18));
-    var man = function (X, dir, c) { return '<g transform="translate(' + X + ' 0) scale(' + dir + ' 1)" stroke="' + c + '" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M-2 34L-15 54L-4 72M-15 54L-28 73M-2 34L20 38"/><circle cx="4" cy="16" r="9" fill="' + c + '" stroke="none"/></g>'; };
-    return '<div class="tug"><div class="nm"><span>' + esc(pname(S.me)) + '<b>' + a + '</b></span><span>' + esc(pname(f, m)) + '<b>' + b + '</b></span></div><svg viewBox="0 0 360 84" role="img" aria-label="Stand ' + a + ' zu ' + b + '"><path d="M10 77H350" stroke="#0a3638" stroke-width="6" stroke-linecap="round"/><path d="M180 58V77" stroke="#c2d9d4" stroke-width="3" stroke-dasharray="4 4"/><path d="M44 38H316" stroke="#e2c48f" stroke-width="6" stroke-linecap="round"/><path d="M50 38H312" stroke="#a88849" stroke-width="6" stroke-dasharray="2 9"/>' + man(32, 1, '#ff6b4a') + man(328, -1, '#ffc83d') + '<g class="knot" transform="translate(' + x + ' 0)"><circle cx="180" cy="38" r="9" fill="#fff"/><path d="M174 44L168 62L180 56L192 62L186 44Z" fill="#fff"/></g></svg></div>';
+  // Wettflug: Jeder Punkt bringt die eigene Rakete näher ans Ziel
+  function race(m, see) {
+    var d = m.duell, f = foe(m), a = pts(d, S.me, see), b = pts(d, f, see), max = 0;
+    for (var r = 0; r < nR(d); r++) max += d.rounds[r] ? d.rounds[r].q.length * (d.rounds[r].x2[S.me] || d.rounds[r].x2[f] ? 2 : 1) : PER;
+    var fly = function (p, y, c, dk) { var x = 30 + p / max * 262; return '<path d="M12 ' + y + 'H300" stroke="#fff" stroke-opacity=".22" stroke-width="3" stroke-dasharray="1 10" stroke-linecap="round"/><path d="M12 ' + y + 'H' + (x - 14) + '" stroke="' + c + '" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/><g transform="translate(' + x + ' ' + y + ')"><path d="M-17 0L-26 -5L-23 0L-26 5Z" fill="#ffcf5c"/><path d="M-12 -7L-20 -14L-4 -9ZM-12 7L-20 14L-4 9Z" fill="' + dk + '"/><path d="M-17 -7H0Q14 -6 21 0Q14 6 0 7H-17Z" fill="' + c + '"/><circle cx="3" cy="0" r="3.6" fill="#fff"/></g>'; };
+    return '<div class="race"><div class="nm"><span>' + esc(pname(S.me)) + '<b>' + a + '</b></span><span>' + esc(pname(f, m)) + '<b>' + b + '</b></span></div><svg viewBox="0 0 360 84" role="img" aria-label="Stand ' + a + ' zu ' + b + '"><circle cx="336" cy="42" r="19" fill="#ffcf5c"/><circle cx="330" cy="36" r="5" fill="#f0a93a"/><circle cx="343" cy="49" r="4" fill="#f0a93a"/><path d="M308 53Q336 58 364 31" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>' + fly(a, 20, '#ff7d6e', '#c94436') + fly(b, 64, '#63cfff', '#2b86bd') + '</svg></div>';
   }
   function dots(rd, pid, hide, r, per) {
     var h = '';
-    for (var i = 0; i < per; i++) { var x = rd && rd.a[pid] && rd.a[pid][i]; h += hide && x ? '<i style="background:#8ba9a2">?</i>' : x ? '<i class="' + (x[0] === 0 ? 'y' : 'n') + '">' + (x[0] === 0 ? '✓' : '×') + '</i>' : '<i></i>'; }
+    for (var i = 0; i < per; i++) { var x = rd && rd.a[pid] && rd.a[pid][i]; h += hide && x ? '<i class="q">?</i>' : x ? '<i class="' + (x[0] === 0 ? 'y' : 'n') + '">' + (x[0] === 0 ? '✓' : '×') + '</i>' : '<i></i>'; }
     var x2 = rd && rd.x2[pid] && !hide ? '<em>×2</em>' : '';
     return '<div class="dots ' + (r ? 'r' : '') + '">' + (r ? x2 + h : h + x2) + '</div>';
   }
@@ -247,7 +250,7 @@
     var d = m.duell, f = foe(m), t = turnOf(d), me = t && t.pid === S.me, h = '', fn = esc(pname(f, m)), open = d.st === 'offen';
     for (var r = 0; r < nR(d); r++) {
       var rd = d.rounds[r], c = rd && S.F.find(function (z) { return z.id === rd.cat; });
-      h += '<div class="rd">' + dots(rd, S.me, false, false, rd ? rd.q.length : PER) + '<div class="ct">' + (c ? '<i>' + CATS[c.id][0] + '</i>' + esc(c.name) : '<span class="mut">Runde ' + (r + 1) + '<br>' + (picker(d, r) === S.me ? 'Du wählst' : fn + ' wählt') + '</span>') + '</div>' + dots(rd, f, open && !played(rd, S.me), true, rd ? rd.q.length : PER) + '</div>';
+      h += '<div class="rd">' + dots(rd, S.me, false, false, rd ? rd.q.length : PER) + '<div class="ct">' + (c ? '<i style="background:' + CATS[c.id][1] + '">' + CATS[c.id][0] + '</i>' + esc(c.name) : '<span class="mut">Runde ' + (r + 1) + '<br>' + (picker(d, r) === S.me ? 'Du wählst' : fn + ' wählt') + '</span>') + '</div>' + dots(rd, f, open && !played(rd, S.me), true, rd ? rd.q.length : PER) + '</div>';
     }
     var act;
     if (!open) {
@@ -257,7 +260,7 @@
     var btn = !open ? '<button class="btn" data-act="rematch">Revanche</button>' : me ? '<button class="btn" data-act="play">' + (ls.get('run.' + m.id) ? 'Weiterspielen' : t.pick ? 'Kategorie wählen' : 'Runde ' + (t.r + 1) + ' spielen') + '</button>' :
       '<p class="card none">' + fn + ' ist dran. Letzter Zug: ' + ago(d.last) + '</p>' + (isBot(m) ? '' : '<button class="btn sec2" data-act="ping">' + fn + ' Bescheid sagen</button>');
     var stale = open && !me && Date.now() - d.last > STALE, fresh = open && me && d.first !== S.me && !played(d.rounds[0], S.me);
-    set(top('Duell') + act + tug(m, open ? S.me : null) + btn + '<section class="card">' + h + '</section>' +
+    set(top('Duell') + act + race(m, open ? S.me : null) + btn + '<section class="card">' + h + '</section>' +
       (!isBot(m) && !d.rev ? '<button class="btn txt" data-act="del">Duell verwerfen</button>' : fresh ? '<button class="btn txt" data-act="del">Herausforderung ablehnen</button>' : open && me ? '<button class="btn txt" data-act="quit">Aufgeben</button>' : stale ? '<button class="btn txt" data-act="del">Duell ohne Wertung auflösen</button>' : '') +
       (S.busy ? '<p class="onbg">Gleiche ab …</p>' : ''));
   }
@@ -269,32 +272,14 @@
     if (run && run.r === t.r) { S.play = run; return go(run.i >= run.q.length ? 'sum' : 'q'); }
     go(t.pick ? 'pick' : 'ready');
   }
-  // Glücksrad: Tortenstücke im Uhrzeigersinn ab oben, die Klammer oben fasst 3 Stücke
-  function wheel(ids) {
-    var W = 360 / WHEEL, pt = function (g, r) { var a = (g - 90) * Math.PI / 180; return (150 + r * Math.cos(a)).toFixed(1) + ' ' + (150 + r * Math.sin(a)).toFixed(1); };
-    return '<svg viewBox="0 0 300 300" aria-hidden="true">' + ids.map(function (id, i) { return '<path d="M150 150L' + pt(i * W, 138) + 'A138 138 0 0 1 ' + pt((i + 1) * W, 138) + 'Z" fill="' + CATS[id][1] + '" stroke="#0a3638" stroke-width="3"/><g transform="rotate(' + (i + .5) * W + ' 150 150)"><text x="150" y="52" text-anchor="middle" font-size="31">' + CATS[id][0] + '</text></g>'; }).join('') +
-      '<circle cx="150" cy="150" r="139" fill="none" stroke="#e2c48f" stroke-width="9"/><circle cx="150" cy="150" r="139" fill="none" stroke="#a88849" stroke-width="9" stroke-dasharray="3 11"/></svg>';
-  }
   var catName = function (id) { return S.F.find(function (z) { return z.id === id; }).name; };
   function pick() {
-    var m = get(S.cur), t = turnOf(m.duell), ids = wheelCats(m, t.r), key = m.id + '/' + t.r, done = ls.get('spun') === key;
-    var end = 360 * 6 - OFFER * 180 / WHEEL, from = hash(key) % 360;
-    set(top('Runde ' + (t.r + 1), 'duel') + '<div class="wheel"><div class="disc" style="transform:rotate(' + (done ? end : from) + 'deg)">' + wheel(ids) + '</div><svg class="grip" viewBox="0 0 300 300" aria-hidden="true"><path d="M75 75L48.2 48.2A144 144 0 0 1 251.8 48.2L225 75" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><button class="hub" data-act="spin"' + (done ? ' disabled' : '') + '>' + (done ? '✓' : 'Drehen') + '</button></div><div id="wres" aria-live="polite">' + (done ? choices(m, t.r) : '<p class="onbg" style="text-align:center">Dreh das Rad. Die drei Kategorien in der Klammer stehen zur Wahl.</p>') + '</div>');
-  }
-  function choices(m, r) {
-    return '<h2>Welche nimmst du?</h2><div class="cats">' + offer(m, r).map(function (id) { return '<button class="cat" style="--c:' + CATS[id][1] + '" data-cat="' + id + '"><i aria-hidden="true">' + CATS[id][0] + '</i>' + esc(catName(id)) + '</button>'; }).join('') + '</div>';
-  }
-  function spin() {
-    var m = get(S.cur), t = turnOf(m.duell), d = $('.disc'), b = $('.hub'), calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    b.disabled = true; b.textContent = '…'; ls.set('spun', m.id + '/' + t.r);
-    var show = function () { if (S.view !== 'pick' || !$('#wres')) return; $('#wres').innerHTML = choices(m, t.r); b.textContent = '✓'; };
-    d.style.transition = calm ? 'none' : 'transform 3.4s cubic-bezier(.12,.7,.12,1)';
-    d.style.transform = 'rotate(' + (360 * 6 - OFFER * 180 / WHEEL) + 'deg)';
-    setTimeout(show, calm ? 50 : 3450);
+    var m = get(S.cur), t = turnOf(m.duell);
+    set(top('Runde ' + (t.r + 1), 'duel') + '<h2 class="mid">Wohin fliegst du?</h2><div class="sky">' + offer(m, t.r).map(function (id) { return '<button class="world" data-cat="' + id + '">' + spot(id) + '<span style="--cat:' + CATS[id][1] + '">' + esc(catName(id)) + '</span></button>'; }).join('') + '</div>');
   }
   function ready() {
     var m = get(S.cur), t = turnOf(m.duell), rd = m.duell.rounds[t.r], c = S.F.find(function (z) { return z.id === rd.cat; });
-    set(top('Runde ' + (t.r + 1), 'duel') + '<p class="onbg">' + esc(pname(foe(m), m)) + ' hat gewählt:</p><div class="cat" style="--c:' + CATS[c.id][1] + '"><i aria-hidden="true">' + CATS[c.id][0] + '</i>' + esc(c.name) + '</div><p class="onbg">' + rd.q.length + ' Fragen, je ' + SECS + ' Sekunden.</p>' + '<button class="btn" data-act="go">Los geht’s</button>');
+    set(top('Runde ' + (t.r + 1), 'duel') + '<p class="onbg mid">' + esc(pname(foe(m), m)) + ' hat gewählt:</p>' + spot(c.id, 'big') + '<p class="big">' + esc(c.name) + '</p><p class="onbg mid">' + rd.q.length + ' Fragen, je ' + SECS + ' Sekunden.</p>' + '<button class="btn" data-act="go">Los geht’s</button>');
   }
   function begin(cat) {
     var m = get(S.cur), t = turnOf(m.duell), rd = m.duell.rounds[t.r];
@@ -308,9 +293,9 @@
     var m = get(S.cur), R = S.play, id = R.q[R.i], q = qOf(id), d = m.duell, f = foe(m);
     var order = shuffle([0, 1, 2, 3], m.id + id), done = R.a.length > R.i, c = S.F.find(function (z) { return z.id === R.cat; });
     var theirs = d.rounds[R.r] && d.rounds[R.r].a[f], th = theirs && theirs[R.i];
-    set('<div class="qh"><span>' + CATS[R.cat][0] + ' ' + esc(c.name) + '</span><span>' + (R.i + 1) + ' von ' + R.q.length + '</span></div><div class="time"><i></i></div><div class="q">' + esc(q[0]) + '</div><div class="ans">' + order.map(function (k) {
+    set('<div class="qh"><span>' + esc(c.name) + '</span><span>' + (R.i + 1) + ' von ' + R.q.length + '</span></div><div class="time"><i></i></div>' + spot(R.cat, 'ask') + '<div class="q">' + esc(q[0]) + '</div><div class="ans">' + order.map(function (k) {
       var cls = done ? (k === 0 ? 'right' : k === R.a[R.i][0] ? 'wrong' : 'pale') : '';
-      return '<button class="a ' + cls + '" data-a="' + k + '"' + (done ? ' disabled' : '') + '>' + (done && R.a[R.i][0] === k ? av(S.me, pname(S.me), 'w me', false) : '') + esc(q[k + 1]) + (done && th && th[0] === k ? av(f, pname(f, m), 'w op', false) : '') + '</button>';
+      return '<button class="a ' + cls + '" data-a="' + k + '"' + (done ? ' disabled' : '') + '>' + (done && R.a[R.i][0] === k ? av(S.me, pname(S.me), 'w me', false) : '') + esc(q[k + 1]) + (done ? (k === 0 ? '<em>✓</em>' : k === R.a[R.i][0] ? '<em>×</em>' : '') : '') + (done && th && th[0] === k ? av(f, pname(f, m), 'w op', false) : '') + '</button>';
     }).join('') + '</div><div class="foot">' + (done ? '<button class="btn" data-act="next">' + (R.i + 1 < R.q.length ? 'Nächste Frage' : 'Zur Auswertung') + '</button>' : '') + '</div>' + (done && R.a[R.i][0] === -1 ? '<p class="onbg" role="status">Die Zeit ist abgelaufen.</p>' : ''));
     clearInterval(tick);
     if (done) { $('.time i').style.transform = 'scaleX(' + Math.max(0, 1 - R.a[R.i][1] / SECS) + ')'; $('.foot .btn').focus({ preventScroll: true }); return; }
@@ -327,6 +312,7 @@
     var R = S.play; if (R.a.length > R.i) return;
     clearInterval(tick);
     R.a.push([k, Math.min(SECS, Math.round((Date.now() - R.t0) / 100) / 10)]); keep(); render();
+    if (window.KDWelt) KDWelt.jubel(R.cat, k === 0);
   }
   function next() {
     var R = S.play; R.i++; R.t0 = Date.now(); keep();
@@ -345,7 +331,7 @@
     var m = get(S.cur), R = S.play; if (!m || !R) return go('home');
     if (R.i >= R.q.length && ls.get('run.' + m.id)) submit();
     m = get(S.cur); var t = turnOf(m.duell), rd = m.duell.rounds[R.r], ok = R.a.filter(function (x) { return x[0] === 0; }).length;
-    set(top('Runde ' + (R.r + 1), 'duel') + '<p class="big">' + ok + ' von ' + R.q.length + ' richtig</p>' + tug(m, S.me) + '<ul class="card sum">' + rd.q.map(function (id, i) { var q = qOf(id), a = R.a[i][0]; return '<li>' + esc(q[0]) + '<br><b class="y">' + esc(q[1]) + '</b>' + (a > 0 ? '<br><span class="mut">Deine Antwort: ' + esc(q[a + 1]) + '</span>' : a < 0 ? '<br><span class="mut">Keine Antwort</span>' : '') + '</li>'; }).join('') + '</ul>' +
+    set(top('Runde ' + (R.r + 1), 'duel') + '<p class="big">' + ok + ' von ' + R.q.length + ' richtig</p>' + spot(R.cat, 'mini') + race(m, S.me) + '<ul class="card sum">' + rd.q.map(function (id, i) { var q = qOf(id), a = R.a[i][0]; return '<li>' + esc(q[0]) + '<br><b class="y">' + esc(q[1]) + '</b>' + (a > 0 ? '<br><span class="mut">Deine Antwort: ' + esc(q[a + 1]) + '</span>' : a < 0 ? '<br><span class="mut">Keine Antwort</span>' : '') + '</li>'; }).join('') + '</ul>' +
       (t && t.pid === S.me ? '<button class="btn" data-act="play">Weiter mit Runde ' + (t.r + 1) + '</button>' : '<button class="btn" data-go="duel">' + (t ? 'Zum Duell' : 'Zum Ergebnis') + '</button>'));
   }
 
@@ -362,7 +348,7 @@
   }
 
   function help() {
-    set(top('So geht’s') + '<section class="card"><ul class="rules"><li>Ein Duell hat ' + ROUNDS + ' Runden mit je ' + PER + ' Fragen. Beide bekommen dieselben Fragen.</li><li>Ihr spielt abwechselnd und wann ihr wollt. Wer eine Runde eröffnet, dreht das Rad und wählt eine der ' + OFFER + ' Kategorien in der Klammer.</li><li>Pro Frage gibt es ' + SECS + ' Sekunden. Die Uhr läuft weiter, auch wenn du die App schließt.</li><li>Am Ende gewinnt, wer mehr Punkte hat. Das Seil zeigt, wer vorn liegt.</li><li>Was der andere geschafft hat, siehst du erst, wenn du die Runde selbst gespielt hast.</li><li>Ist jemand 3 Tage nicht dran gewesen, kannst du das Duell ohne Wertung auflösen.</li><li>Fertige Duelle stehen in KahloGames, Training nicht.</li></ul></section><p class="onbg">' + S.F.length + ' Kategorien, ' + S.F.reduce(function (n, c) { return n + c.q.filter(function (q) { return q.length < 6; }).length; }, 0) + ' Fragen.</p><a class="btn sec2" href="https://liviuweb.github.io/kahlogames/#/g/duell">Statistik in KahloGames</a>');
+    set(top('So geht’s') + '<section class="card"><ul class="rules"><li>Ein Duell hat ' + ROUNDS + ' Runden mit je ' + PER + ' Fragen. Beide bekommen dieselben Fragen.</li><li>Ihr spielt abwechselnd und wann ihr wollt. Wer eine Runde eröffnet, wählt einen von ' + OFFER + ' Planeten. Jeder steht für eine Kategorie.</li><li>Pro Frage gibt es ' + SECS + ' Sekunden. Die Uhr läuft weiter, auch wenn du die App schließt.</li><li>Am Ende gewinnt, wer mehr Punkte hat. Der Wettflug zeigt, wer vorn liegt.</li><li>Was der andere geschafft hat, siehst du erst, wenn du die Runde selbst gespielt hast.</li><li>Ist jemand 3 Tage nicht dran gewesen, kannst du das Duell ohne Wertung auflösen.</li><li>Fertige Duelle stehen in KahloGames, Training nicht.</li></ul></section><p class="onbg">' + S.F.length + ' Kategorien, ' + S.F.reduce(function (n, c) { return n + c.q.filter(function (q) { return q.length < 6; }).length; }, 0) + ' Fragen.</p><a class="btn sec2" href="https://liviuweb.github.io/kahlogames/#/g/duell">Statistik in KahloGames</a>');
   }
 
   /* ---------- Bedienung ---------- */
@@ -376,7 +362,6 @@
     reload: function () { sync(); toast('Gleiche ab …'); },
     wer: function () { S.me = null; who(); },
     play: play,
-    spin: spin,
     go: function () { begin(); },
     next: next,
     zufall: function () { var b = $$('#pl [data-opp]').filter(function (x) { return !x.disabled; }); if (b.length) newDuel(b[Math.floor(Math.random() * b.length)].dataset.opp); else toast('Mit allen läuft schon ein Duell.'); },
