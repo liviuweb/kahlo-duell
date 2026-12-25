@@ -1,6 +1,6 @@
 // Kahlo-Duell – Offline-Speicher. Bei Updates V hochzählen.
-const V = 'kduell-1';
-const CORE = ['./', './index.html', './style.css?v=1', './app.js?v=1', './fragen.json', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png'];
+const V = 'kduell-2';
+const CORE = ['./', './index.html', './style.css?v=2', './app.js?v=2', './fragen.json', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('kduell-') && k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
